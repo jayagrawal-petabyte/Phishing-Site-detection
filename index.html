@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureIt – Phishing URL Detector</title>
+  <meta name="description" content="SecureIt: A rule-based phishing URL risk checker that scores and classifies URLs as Safe, Suspicious, or Phishing." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 12px;
+    }
+
+    .site-header { text-align: center; margin-bottom: 28px; }
+
+    .logo {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-size: 1.8rem; font-weight: 700; color: #1a1a2e; letter-spacing: -0.5px;
+    }
+
+    .logo-icon {
+      width: 38px; height: 38px; background: #2563eb;
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    }
+    .logo-icon svg { width: 22px; height: 22px; fill: #fff; }
+
+    .tagline { margin-top: 6px; font-size: 0.85rem; color: #6b7280; }
+
+    .card {
+      background: #ffffff; border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 36px 32px; width: 100%; max-width: 560px;
+    }
+
+    .card h1 { font-size: 1.25rem; font-weight: 700; color: #111827; margin-bottom: 6px; }
+    .card p.subtitle { font-size: 0.82rem; color: #6b7280; margin-bottom: 22px; }
+
+    .input-row { display: flex; gap: 10px; margin-bottom: 10px; }
+
+    #urlInput {
+      flex: 1; padding: 11px 14px;
+      border: 1.5px solid #d1d5db; border-radius: 8px;
+      font-size: 0.9rem; color: #111827; outline: none; transition: border-color 0.2s;
+    }
+    #urlInput:focus { border-color: #2563eb; }
+
+    #checkBtn {
+      padding: 11px 20px; background: #2563eb; color: #fff;
+      border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: background 0.2s, transform 0.1s;
+    }
+    #checkBtn:hover  { background: #1d4ed8; }
+    #checkBtn:active { transform: scale(0.97); }
+
+    .clear-link {
+      font-size: 0.78rem; color: #6b7280; cursor: pointer;
+      text-decoration: underline; display: inline-block; margin-bottom: 20px;
+    }
+    .clear-link:hover { color: #374151; }
+
+    #result {
+      display: none; border-radius: 10px; padding: 20px 20px 16px;
+      border: 1.5px solid transparent; animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    #result.safe       { background: #f0fdf4; border-color: #86efac; }
+    #result.suspicious { background: #fff7ed; border-color: #fdba74; }
+    #result.phishing   { background: #fef2f2; border-color: #fca5a5; }
+
+    .result-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+
+    .badge {
+      display: inline-block; padding: 4px 12px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    }
+    .badge-safe       { background: #dcfce7; color: #166534; }
+    .badge-suspicious { background: #ffedd5; color: #9a3412; }
+    .badge-phishing   { background: #fee2e2; color: #991b1b; }
+
+    .score-display { font-size: 2rem; font-weight: 800; line-height: 1; }
+    .safe       .score-display { color: #16a34a; }
+    .suspicious .score-display { color: #ea580c; }
+    .phishing   .score-display { color: #dc2626; }
+
+    .score-label { font-size: 0.75rem; color: #6b7280; margin-top: 2px; }
+
+    .rules-title { font-size: 0.8rem; font-weight: 600; color: #374151; margin-bottom: 8px; margin-top: 14px; }
+
+    .rule-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+    .rule-item { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #4b5563; }
+
+    .rule-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .rule-dot.triggered { background: #ef4444; }
+    .rule-dot.clean     { background: #22c55e; }
+
+    .rule-points {
+      margin-left: auto; font-size: 0.75rem; font-weight: 600;
+      padding: 1px 7px; border-radius: 10px;
+    }
+    .rule-points.triggered { background: #fee2e2; color: #b91c1c; }
+    .rule-points.clean     { background: #dcfce7; color: #15803d; }
+
+    .score-bar-wrap { margin-top: 14px; }
+    .score-bar-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: #9ca3af; margin-bottom: 4px; }
+    .score-bar-bg { width: 100%; height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+    .score-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+    .safe       .score-bar-fill { background: #22c55e; }
+    .suspicious .score-bar-fill { background: #f97316; }
+    .phishing   .score-bar-fill { background: #ef4444; }
+
+    .info-note {
+      margin-top: 20px; padding: 10px 14px;
+      background: #f9fafb; border-left: 3px solid #93c5fd;
+      border-radius: 4px; font-size: 0.75rem; color: #6b7280; line-height: 1.5;
+    }
+
+    .footer { margin-top: 22px; font-size: 0.72rem; color: #9ca3af; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11.35C16.6 21.15 20 16.25 20 11V5l-8-3z"/></svg>
+      </div>
+      SecureIt
+    </div>
+    <p class="tagline">Rule-based Phishing URL Risk Checker</p>
+  </header>
+
+  <main class="card" role="main">
+    <h1>Phishing URL Detector</h1>
+    <p class="subtitle">Enter any URL below to analyse its risk based on known phishing indicators.</p>
+
+    <div class="input-row">
+      <input type="text" id="urlInput" placeholder="Enter URL here..." aria-label="URL to check" autocomplete="off" spellcheck="false"/>
+      <button id="checkBtn" onclick="checkURL()">Check Risk</button>
+    </div>
+    <span class="clear-link" onclick="clearAll()">Clear</span>
+
+    <div id="result" role="alert" aria-live="polite">
+      <div class="result-header">
+        <div>
+          <div class="score-display" id="scoreDisplay">0</div>
+          <div class="score-label">Risk Score</div>
+        </div>
+        <span class="badge" id="badge">Safe</span>
+      </div>
+
+      <div class="score-bar-wrap">
+        <div class="score-bar-label">
+          <span>0 — Safe</span>
+          <span>30 — Suspicious</span>
+          <span>60+ — Phishing</span>
+        </div>
+        <div class="score-bar-bg">
+          <div class="score-bar-fill" id="scoreFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <p class="rules-title">Rule Analysis</p>
+      <ul class="rule-list" id="ruleList"></ul>
+    </div>
+
+    <div class="info-note">
+      <strong>Note:</strong> This tool uses a simplified rule-based scoring model for educational purposes.
+      It does <em>not</em> replace professional cybersecurity tools or live threat intelligence feeds.
+    </div>
+  </main>
+
+  <footer class="footer">SecureIt &mdash; Student Project &middot; For educational use only</footer>
+
+  <script>
+    const KEYWORDS = ['login', 'verify', 'bank', 'secure', 'update'];
+
+    function buildRules(url) {
+      const lower = url.toLowerCase();
+      const dotCount = (url.match(/\./g) || []).length;
+      return [
+        { label: 'URL does not use HTTPS',                        triggered: !lower.startsWith('https'), points: 20 },
+        { label: 'URL contains "@" symbol',                       triggered: url.includes('@'),          points: 15 },
+        { label: `URL length > 75 characters (length: ${url.length})`, triggered: url.length > 75,      points: 10 },
+        { label: `More than 3 dots in URL (found: ${dotCount})`,  triggered: dotCount > 3,               points: 15 },
+        ...KEYWORDS.map(kw => ({
+          label: `Contains suspicious keyword: "${kw}"`,
+          triggered: lower.includes(kw),
+          points: 20
+        }))
+      ];
+    }
+
+    function checkURL() {
+      const raw = document.getElementById('urlInput').value.trim();
+      if (!raw) { alert('Please enter a URL first.'); return; }
+
+      const rules   = buildRules(raw);
+      const score   = rules.reduce((s, r) => s + (r.triggered ? r.points : 0), 0);
+      const maxScore = rules.reduce((s, r) => s + r.points, 0);
+
+      let level, badgeClass, badgeLabel;
+      if (score < 30)      { level = 'safe';       badgeClass = 'badge-safe';       badgeLabel = '✔ Safe'; }
+      else if (score < 60) { level = 'suspicious'; badgeClass = 'badge-suspicious'; badgeLabel = '⚠ Suspicious'; }
+      else                 { level = 'phishing';   badgeClass = 'badge-phishing';   badgeLabel = '✕ Phishing Alert'; }
+
+      const resultEl = document.getElementById('result');
+      resultEl.className = level;
+      resultEl.style.display = 'block';
+
+      document.getElementById('scoreDisplay').textContent = score;
+
+      const badge = document.getElementById('badge');
+      badge.textContent = badgeLabel;
+      badge.className   = 'badge ' + badgeClass;
+
+      const pct = Math.min(100, Math.round((score / maxScore) * 100));
+      document.getElementById('scoreFill').style.width = pct + '%';
+
+      const list = document.getElementById('ruleList');
+      list.innerHTML = '';
+      rules.forEach(r => {
+        const li        = document.createElement('li'); li.className = 'rule-item';
+        const dot       = document.createElement('span'); dot.className = 'rule-dot ' + (r.triggered ? 'triggered' : 'clean');
+        const labelSpan = document.createElement('span'); labelSpan.textContent = r.label;
+        const pts       = document.createElement('span');
+        pts.className   = 'rule-points ' + (r.triggered ? 'triggered' : 'clean');
+        pts.textContent = r.triggered ? `+${r.points}` : '–';
+        li.append(dot, labelSpan, pts);
+        list.appendChild(li);
+      });
+
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function clearAll() {
+      document.getElementById('urlInput').value = '';
+      const r = document.getElementById('result');
+      r.style.display = 'none';
+      r.className = '';
+    }
+
+    document.getElementById('urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') checkURL(); });
+  </script>
+</body>
+</html>
